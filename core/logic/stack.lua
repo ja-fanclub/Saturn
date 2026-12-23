@@ -13,6 +13,7 @@ local CAN_MASS_USE = {
 local CAN_MASS_USE_INDIVIDUAL = {
   "The Hermit",
   "Temperance",
+  "c_cryptid",
 }
 
 local function inTable(table, key)
@@ -586,6 +587,11 @@ function Card:massUse()
         }))
         delay(0.6)
       end
+    -- CASE: CRYPTID
+    elseif card.config.center_key == "c_cryptid" then
+      for i = 1, stack_amt do
+        card:use_consumeable(card.area)
+      end
     end
     card:remove()
     card:start_dissolve()
@@ -741,6 +747,7 @@ G.FUNCS.can_mass_use = function(e)
   if
     canPerformActions(nil)
     and card:canMassUse()
+    and card:can_use_consumeable()
     and (inTable(CAN_MASS_USE, card.ability.set) or inTable(
       CAN_MASS_USE_INDIVIDUAL,
       card.config.center_key
