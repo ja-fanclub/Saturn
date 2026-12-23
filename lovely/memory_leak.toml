@@ -1,0 +1,28 @@
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 70
+
+# UI elements can be initialised twice but are only removed once, so the extra entry kept closed menus in memory.
+[[patches]]
+[patches.pattern]
+target = "engine/node.lua"
+pattern = "if not G.STAGE_OBJECT_INTERRUPT then"
+position = "at"
+payload = """
+if not G.STAGE_OBJECT_INTERRUPT and not self.in_stage_objects then
+    self.in_stage_objects = true"""
+match_indent = true
+
+# Runs after Cartomancer (priority 69), which patches the same line.
+[[patches]]
+[patches.pattern]
+target = "engine/moveable.lua"
+pattern = "table.insert(G.MOVEABLES, self)"
+position = "at"
+payload = """
+if not self.in_moveables then
+    self.in_moveables = true
+    table.insert(G.MOVEABLES, self)
+end"""
+match_indent = true

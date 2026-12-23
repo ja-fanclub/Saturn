@@ -1,6 +1,10 @@
 # Saturn - Quality of life mod for Balatro
 
-Fork of [Saturn](https://github.com/OceanRamen/Saturn) that fixes consumable desync: with stacked consumables, Perkeo now copies the same card it would in vanilla on the same seed. Otherwise identical to Saturn.
+Fork of [Saturn](https://github.com/OceanRamen/Saturn) for seeded runs. Otherwise identical to Saturn.
+
+-   **Consumable desync:** with stacked consumables, Perkeo copies the same card it would in vanilla on the same seed.
+-   **Stacked consumables:** The Fool, Hex, Ectoplasm and The Wheel of Fortune work when used from a stack, and splitting or merging no longer duplicates cards or loses consumable slots.
+-   **Memory leak:** closed menus such as Run Info are freed instead of staying in memory.
 
 ## Features
 
