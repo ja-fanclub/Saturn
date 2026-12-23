@@ -175,6 +175,7 @@ function Saturn.loadLogic()
   assert(load(nfs.read(Saturn.PATH .. "/core/logic/rem_anim.lua")))()
   assert(load(nfs.read(Saturn.PATH .. "/core/logic/stack.lua")))()
   assert(load(nfs.read(Saturn.PATH .. "/core/logic/hide_played.lua")))()
+  assert(load(nfs.read(Saturn.PATH .. "/core/logic/big_hand.lua")))()
   -- UI
   assert(load(nfs.read(Saturn.PATH .. "/UI/definitions.lua")))()
   assert(load(nfs.read(Saturn.PATH .. "/UI/functions.lua")))()
