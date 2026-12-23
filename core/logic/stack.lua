@@ -800,6 +800,7 @@ function Card:sell_card()
     return sell_card_ref(self)
   end
   local sell_card = self:split(1)
+  sell_card.split_from = self
   sell_card:sell_card()
   self:highlight(true)
 end
@@ -833,6 +834,8 @@ G.FUNCS.use_card = function(e, mute, nosave)
   if ((card.ability or {}).amt or 1) > 1 then
     card.highlighted = false
     local split = card:split(1)
+    -- Lets other mods tell which stack a used or sold card came from.
+    split.split_from = card
     -- The split card is used before its first update, which sets its eligible jokers and slot.
     split:update(0)
     if G.consumeables.handle_card_limit then
