@@ -35,6 +35,10 @@ function Card:load(cardTable, other_card)
   if not self.ability.amt then
     self.ability.amt = 1
   end
+  -- New cards must get higher ids than every card inside a loaded stack.
+  for _, id in ipairs(self.ability.stack_ids or {}) do
+    G.sort_id = math.max(G.sort_id or 0, id)
+  end
 
   self:set_stack_cost()
   self:set_cost()
@@ -136,6 +140,25 @@ end
 
 function Card:getAmt()
   return (self.ability or {}).amt or 1
+end
+
+-- sort_ids of the cards in this stack, oldest first. Perkeo picks by these, as in vanilla.
+function Card:getStackIds()
+  if not self.ability.stack_ids then
+    self.ability.stack_ids = {}
+    for i = 1, self:getAmt() do
+      self.ability.stack_ids[i] = self.sort_id
+    end
+  end
+  return self.ability.stack_ids
+end
+
+function Card:moveOldestIds(target, amt)
+  local ids, target_ids = self:getStackIds(), target:getStackIds()
+  for _ = 1, amt do
+    table.insert(target_ids, table.remove(ids, 1))
+  end
+  table.sort(target_ids)
 end
 
 function Card:setAmt(amt)
@@ -333,6 +356,8 @@ function Card:dissolve_stack()
                 G.consumeables:emplace(new_stack, "front")
                 new_stack.ability.amt = 1
                 self.ability.amt = (self.ability.amt - new_stack.ability.amt)
+                new_stack.ability.stack_ids = {}
+                self:moveOldestIds(new_stack, 1)
                 self:set_stack_cost()
                 new_stack:set_stack_cost()
                 G.consumeables.config.card_limit = card_limit
@@ -371,6 +396,8 @@ function Card:split(amt)
         G.consumeables:emplace(new_stack)
         new_stack.ability.amt = amt
         self.ability.amt = self.ability.amt - new_stack.ability.amt
+        new_stack.ability.stack_ids = {}
+        self:moveOldestIds(new_stack, amt)
         self:set_stack_cost()
         new_stack:set_stack_cost()
         if new_stack.ability.amt >= 2 then
@@ -437,6 +464,7 @@ function Card:attemptMergeAll()
                 0.2 * easedCurve(k, #cards, 0.6)
               )
             end
+            v:moveOldestIds(self, #v:getStackIds())
             self:addAmt(math.min(v:getAmt(), (HARD_MAX - self:getAmt())))
             self:set_stack_cost()
             -- Remove card
@@ -481,6 +509,7 @@ function Card:attemptMerge(target, no_dissolve)
   end
   no_dissolve = no_dissolve or false
   if target and (target:getAmt() < HARD_MAX) then
+    self:moveOldestIds(target, #self:getStackIds())
     target:addAmt(math.min(self:getAmt(), (HARD_MAX - target:getAmt())))
     target:createStackUI()
     target:juice_up(0.3, 0.4)
@@ -797,6 +826,7 @@ function Card:add_to_deck(from_debuff)
   if G.consumeables then
     if self:canStack() then
       self.ability.amt = 1
+      self.ability.stack_ids = nil
       if not self.ignoreStack then
         if self:canMerge() and Saturn.config.enable_stacking then
           G.E_MANAGER:add_event(Event({

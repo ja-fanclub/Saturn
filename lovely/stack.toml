@@ -34,22 +34,13 @@ target = "card.lua"
 pattern = "local card = copy_card(pseudorandom_element(G.consumeables.cards, pseudoseed('perkeo')), nil)"
 position = "at"
 payload = """
-local total = 0
-local checked = 0
-local center = nil
-for i = 1, #G.consumeables.cards do
-  local amt = G.consumeables.cards[i]:getAmt()
-  total = total + amt
-end
-local poll = pseudorandom(pseudoseed('perkeo'))*total
-for i = 1, #G.consumeables.cards do
-  local amt = G.consumeables.cards[i]:getAmt()
-  checked = checked + amt
-  if checked >= poll then
-    center = G.consumeables.cards[i]
-    break
+local pool = {}
+for _, v in ipairs(G.consumeables.cards) do
+  for _, id in ipairs(v:getStackIds()) do
+    pool[#pool + 1] = { sort_id = id, card = v }
   end
 end
+local center = pseudorandom_element(pool, pseudoseed('perkeo')).card
 local card = copy_card(center, nil, nil, nil, true)
 card.ability.amt = 1
 """
