@@ -35,9 +35,8 @@ function Card:load(cardTable, other_card)
   if not self.ability.amt then
     self.ability.amt = 1
   end
-  -- New cards must get higher ids than every card inside a loaded stack.
   for _, id in ipairs(self.ability.stack_ids or {}) do
-    G.sort_id = math.max(G.sort_id or 0, id)
+    G.sort_id = math.max(G.sort_id, id)
   end
 
   self:set_stack_cost()
@@ -142,7 +141,7 @@ function Card:getAmt()
   return (self.ability or {}).amt or 1
 end
 
--- sort_ids of the cards in this stack, oldest first. Perkeo picks by these, as in vanilla.
+-- Perkeo picks by the sort_id of each card in the stack, as in vanilla.
 function Card:getStackIds()
   if not self.ability.stack_ids then
     self.ability.stack_ids = {}
