@@ -345,10 +345,6 @@ function Card:dissolve_stack()
                     0.2 * easedCurve(i, qty, 0.6)
                   )
                 end
-                local card_limit = G.consumeables.config.card_limit
-                if (self.edition or {}).negative then
-                  card_limit = card_limit
-                end
                 local new_stack = copy_card(self)
                 new_stack.ignoreStack = true
                 new_stack:add_to_deck()
@@ -359,7 +355,6 @@ function Card:dissolve_stack()
                 self:moveOldestIds(new_stack, 1)
                 self:set_stack_cost()
                 new_stack:set_stack_cost()
-                G.consumeables.config.card_limit = card_limit
                 return true
               end,
             }),
@@ -385,10 +380,6 @@ function Card:split(amt)
   if self:canSplit() then
     if (self.ability or {}).amt then
       if self.ability.amt > 0 and self.ability.amt - amt > 0 then
-        local card_limit = G.consumeables.config.card_limit
-        if (self.edition or {}).negative then
-          card_limit = card_limit
-        end
         local new_stack = copy_card(self)
         new_stack.ignoreStack = true
         new_stack:add_to_deck()
@@ -402,7 +393,6 @@ function Card:split(amt)
         if new_stack.ability.amt >= 2 then
           new_stack:createStackUI()
         end
-        G.consumeables.config.card_limit = card_limit
         play_sound("card3", 0.9 + math.random() * 0.1, 0.4)
         return new_stack
       end
@@ -494,7 +484,7 @@ function Card:attemptMergeAll()
   )
 end
 
-function Card:attemptMerge(target, no_dissolve)
+function Card:attemptMerge(target)
   if not self:canStack() then
     return
   end
@@ -506,7 +496,6 @@ function Card:attemptMerge(target, no_dissolve)
   else
     target = getDupe(self) or nil
   end
-  no_dissolve = no_dissolve or false
   if target and (target:getAmt() < HARD_MAX) then
     self:moveOldestIds(target, #self:getStackIds())
     target:addAmt(math.min(self:getAmt(), (HARD_MAX - target:getAmt())))
@@ -515,11 +504,7 @@ function Card:attemptMerge(target, no_dissolve)
     play_sound("card1", 1.3 + math.random() * 0.2, 0.2)
     target:set_stack_cost()
     if (self:getAmt() - (HARD_MAX - target:getAmt())) < 1 then
-      if not no_dissolve then
-        self:start_dissolve(nil, true)
-      else
-        self:remove()
-      end
+      self:remove()
     else
       play_sound("cancel")
       self.ability.amt = (self:getAmt() - (HARD_MAX - target:getAmt()))
@@ -832,7 +817,7 @@ function Card:add_to_deck(from_debuff)
             trigger = "after",
             delay = 0.1,
             func = function()
-              self:attemptMerge(nil, true)
+              self:attemptMerge()
               return true
             end,
           }))
@@ -848,6 +833,11 @@ G.FUNCS.use_card = function(e, mute, nosave)
   if ((card.ability or {}).amt or 1) > 1 then
     card.highlighted = false
     local split = card:split(1)
+    -- The split card is used before its first update, which sets its eligible jokers and slot.
+    split:update(0)
+    if G.consumeables.handle_card_limit then
+      G.consumeables:handle_card_limit()
+    end
     e.config.ref_table = split
   end
   if e then
