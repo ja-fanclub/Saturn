@@ -667,6 +667,97 @@ G.FUNCS.split_one = function(e)
   card:split(1)
 end
 
+-- Jokers that "USE + SELL" on a stack of Wraiths stops at instead of selling them.
+local KEEP_FROM_WRAITH = {
+  j_baron = true,
+  j_blueprint = true,
+  j_brainstorm = true,
+  j_burnt = true,
+}
+
+G.FUNCS.can_use_and_sell = function(e)
+  local card = e.config.ref_table
+  if
+    card.highlighted
+    and canPerformActions(nil)
+    and card:can_use_consumeable()
+    and (card:getAmt() > 1)
+    and not Saturn.is_splitting
+    and not Saturn.is_merging
+    and not Saturn.is_using_and_selling
+  then
+    e.states.visible = true
+    e.config.colour = G.C.RED
+    e.config.button = "use_and_sell"
+  else
+    e.states.visible = false
+    e.config.colour = G.C.UI.BACKGROUND_INACTIVE
+    e.config.button = nil
+  end
+end
+
+G.FUNCS.use_and_sell = function(e)
+  local card = e.config.ref_table
+  local state = G.STATE
+  local owned, sold
+  Saturn.is_using_and_selling = true
+
+  local function use_next()
+    if card.removed or not card:can_use_consumeable() then
+      return false
+    end
+    owned, sold = {}, nil
+    for _, joker in ipairs(G.jokers.cards) do
+      owned[joker] = true
+    end
+    G.FUNCS.use_card({ config = { ref_table = card } })
+    return true
+  end
+
+  use_next()
+  G.E_MANAGER:add_event(Event({
+    blocking = false,
+    blockable = false,
+    func = function()
+      if G.STAGE ~= G.STAGES.RUN then
+        Saturn.is_using_and_selling = nil
+        return true
+      end
+      if G.STATE ~= state or G.CONTROLLER.locks.use then
+        return false
+      end
+      if not sold then
+        local made = G.jokers.cards[#G.jokers.cards]
+        if not made or owned[made] then
+          return false
+        end
+        if KEEP_FROM_WRAITH[made.config.center.key] then
+          Saturn.is_using_and_selling = nil
+          return true
+        end
+        if made:can_sell_card() then
+          sold = made
+          made:sell_card()
+        end
+        return false
+      end
+      -- The game refuses to use cards for a moment after a sale.
+      if
+        not sold.removed
+        or G.CONTROLLER.locked
+        or (G.GAME.STOP_USE or 0) > 0
+      then
+        return false
+      end
+      if not use_next() then
+        Saturn.is_using_and_selling = nil
+        return true
+      end
+      return false
+    end,
+  }))
+end
+
 G.FUNCS.can_split_half = function(e)
   local card = e.config.ref_table
   if
@@ -1279,6 +1370,36 @@ function G.UIDEF.button_split_one(card)
   return t
 end
 
+function G.UIDEF.button_use_and_sell(card)
+  return {
+    n = G.UIT.C,
+    config = {
+      align = "cm",
+      ref_table = card,
+      minh = 0.3,
+      maxh = 0.6,
+      minw = 0.3,
+      maxw = 4,
+      r = 0.01,
+      padding = 0.1,
+      colour = G.C.RED,
+      shadow = true,
+      button = "use_and_sell",
+      func = "can_use_and_sell",
+    },
+    nodes = {
+      {
+        n = G.UIT.T,
+        config = {
+          text = "USE + SELL",
+          scale = 0.3,
+          colour = G.C.UI.TEXT_LIGHT,
+        },
+      },
+    },
+  }
+end
+
 local highlight_ref = Card.highlight
 function Card:highlight(is_highlighted)
   if self:canStack() and self.added_to_deck then
@@ -1367,6 +1488,30 @@ function Card:highlight(is_highlighted)
           },
         })
       end
+      if self.config.center.key == "c_wraith" and self:canSplit() then
+        y = y + 0.5
+        self.children.use_and_sell_button = UIBox({
+          definition = {
+            n = G.UIT.ROOT,
+            config = {
+              padding = 0,
+              colour = G.C.CLEAR,
+            },
+            nodes = {
+              G.UIDEF.button_use_and_sell(self),
+            },
+          },
+          config = {
+            align = "bmi",
+            offset = {
+              x = 0,
+              y = y,
+            },
+            bond = "Strong",
+            parent = self,
+          },
+        })
+      end
       if self:canSplit() then
         --TODO: SPLIT HALF BUTTON
       end
@@ -1386,6 +1531,10 @@ function Card:highlight(is_highlighted)
       if self.children.split_one_button then
         self.children.split_one_button:remove()
         self.children.split_one_button = nil
+      end
+      if self.children.use_and_sell_button then
+        self.children.use_and_sell_button:remove()
+        self.children.use_and_sell_button = nil
       end
       if self.children.split_half_button then
         self.children.split_half_button:remove()
