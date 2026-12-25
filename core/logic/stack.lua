@@ -664,16 +664,33 @@ end
 
 G.FUNCS.split_one = function(e)
   local card = e.config.ref_table
-  card:split(1)
+  card:split(e.config.amt or 1)
 end
 
--- Jokers that "USE + SELL" on a stack of Wraiths stops at instead of selling them.
-local KEEP_FROM_WRAITH = {
-  j_baron = true,
-  j_blueprint = true,
-  j_brainstorm = true,
-  j_burnt = true,
-}
+-- A number key splits that many cards off the stack under the cursor.
+local key_press_ref = Controller.key_press_update
+function Controller:key_press_update(key, dt)
+  key_press_ref(self, key, dt)
+  local card = self.hovering.target
+  local amt = tonumber((key:gsub("^kp", "")))
+  if
+    amt
+    and amt > 0
+    and not self.text_input_hook
+    and card
+    and card.is
+    and card:is(Card)
+    and card.area == G.consumeables
+    and card:canSplit()
+    and card:getAmt() > amt
+    and canPerformActions(nil)
+    and not Saturn.is_splitting
+    and not Saturn.is_merging
+    and not Saturn.is_using_and_selling
+  then
+    G.FUNCS.split_one({ config = { ref_table = card, amt = amt } })
+  end
+end
 
 G.FUNCS.can_use_and_sell = function(e)
   local card = e.config.ref_table
@@ -681,7 +698,6 @@ G.FUNCS.can_use_and_sell = function(e)
     card.highlighted
     and canPerformActions(nil)
     and card:can_use_consumeable()
-    and (card:getAmt() > 1)
     and not Saturn.is_splitting
     and not Saturn.is_merging
     and not Saturn.is_using_and_selling
@@ -697,15 +713,20 @@ G.FUNCS.can_use_and_sell = function(e)
 end
 
 G.FUNCS.use_and_sell = function(e)
-  local card = e.config.ref_table
+  e.config.ref_table:useAndSell()
+end
+
+-- Uses every card of a stack and sells each joker right after it's made.
+function Card:useAndSell()
+  local card = self
   local state = G.STATE
   local owned, sold
-  Saturn.is_using_and_selling = true
 
   local function use_next()
     if card.removed or not card:can_use_consumeable() then
       return false
     end
+    Saturn.is_using_and_selling = true
     owned, sold = {}, nil
     for _, joker in ipairs(G.jokers.cards) do
       owned[joker] = true
@@ -714,7 +735,9 @@ G.FUNCS.use_and_sell = function(e)
     return true
   end
 
-  use_next()
+  if not use_next() then
+    return
+  end
   G.E_MANAGER:add_event(Event({
     blocking = false,
     blockable = false,
@@ -730,10 +753,6 @@ G.FUNCS.use_and_sell = function(e)
         local made = G.jokers.cards[#G.jokers.cards]
         if not made or owned[made] then
           return false
-        end
-        if KEEP_FROM_WRAITH[made.config.center.key] then
-          Saturn.is_using_and_selling = nil
-          return true
         end
         if made:can_sell_card() then
           sold = made
@@ -1488,7 +1507,7 @@ function Card:highlight(is_highlighted)
           },
         })
       end
-      if self.config.center.key == "c_wraith" and self:canSplit() then
+      if self.config.center.key == "c_wraith" then
         y = y + 0.5
         self.children.use_and_sell_button = UIBox({
           definition = {
